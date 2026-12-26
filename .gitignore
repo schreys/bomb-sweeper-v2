@@ -7,7 +7,12 @@ unreal/Binaries/
 unreal/Intermediate/
 unreal/Saved/
 unreal/DerivedDataCache/
+unreal/Build/Package/
+unreal/Build/*/FileOpenOrder/
 unreal/*.xcworkspace
 original/*
 !original/level_1_10.gd
 !original/level_11_20.gd
+xbox/out/
+
+godot/.godot/

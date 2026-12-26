@@ -3,6 +3,11 @@ __pycache__/
 .DS_Store
 game.mp4
 frames/
+unreal/Binaries/
+unreal/Intermediate/
+unreal/Saved/
+unreal/DerivedDataCache/
+unreal/*.xcworkspace
 original/*
 !original/level_1_10.gd
 !original/level_11_20.gd

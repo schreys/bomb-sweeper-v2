@@ -1,0 +1,12 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.9",
+  "Description": "Industrial 2.5D prototype of Bomb Sweeper",
+  "Modules": [
+    { "Name": "TunnelRescue", "Type": "Runtime", "LoadingPhase": "Default" }
+  ],
+  "Plugins": [
+    { "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": ["Editor"] },
+    { "Name": "ProceduralMeshComponent", "Enabled": true }
+  ]
+}

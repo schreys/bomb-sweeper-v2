@@ -8,6 +8,7 @@
 #include "Engine/World.h"
 #include "Fonts/SlateFontInfo.h"
 #include "GameFramework/GameUserSettings.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "Misc/App.h"
 #include "UnrealClient.h"
 #include "Widgets/SWindow.h"
@@ -79,6 +80,17 @@ void ASweeperController::SetupInputComponent()
 	Bind(EKeys::P, &ASweeperController::Pause);
 	Bind(EKeys::F, &ASweeperController::ToggleFullscreen);
 	Bind(EKeys::Escape, &ASweeperController::Leave);
+
+	// Xbox controller: D-pad or left stick to move, A start, Y blow up, Menu pause, View full screen, B like Escape.
+	for (const FKey& Key : {EKeys::Gamepad_DPad_Up, EKeys::Gamepad_LeftStick_Up}) Bind(Key, &ASweeperController::Up);
+	for (const FKey& Key : {EKeys::Gamepad_DPad_Down, EKeys::Gamepad_LeftStick_Down}) Bind(Key, &ASweeperController::Down);
+	for (const FKey& Key : {EKeys::Gamepad_DPad_Left, EKeys::Gamepad_LeftStick_Left}) Bind(Key, &ASweeperController::Left);
+	for (const FKey& Key : {EKeys::Gamepad_DPad_Right, EKeys::Gamepad_LeftStick_Right}) Bind(Key, &ASweeperController::Right);
+	Bind(EKeys::Gamepad_FaceButton_Bottom, &ASweeperController::Confirm);
+	Bind(EKeys::Gamepad_FaceButton_Top, &ASweeperController::Restart);
+	Bind(EKeys::Gamepad_Special_Right, &ASweeperController::StartButton);
+	Bind(EKeys::Gamepad_Special_Left, &ASweeperController::ToggleFullscreen);
+	Bind(EKeys::Gamepad_FaceButton_Right, &ASweeperController::Leave);
 }
 
 void ASweeperController::PauseIfPlaying()
@@ -99,18 +111,35 @@ void ASweeperController::ToggleFullscreen()
 	SetFullscreen(GEngine->GetGameUserSettings()->GetFullscreenMode() == EWindowMode::Windowed);
 }
 
-// Escape first leaves full screen; in a window it minimizes. The game keeps running, paused.
+// Escape first leaves full screen, then pauses; pressing it again while paused (or on a menu screen) quits.
 void ASweeperController::Leave()
 {
-	PauseIfPlaying();
 	if (GEngine->GetGameUserSettings()->GetFullscreenMode() != EWindowMode::Windowed)
 	{
+		PauseIfPlaying();
 		SetFullscreen(false);
+		return;
 	}
-	else if (const TSharedPtr<SWindow> Window = GEngine->GameViewport->GetWindow())
+	ASweeperBoard* Current = Board();
+	const ESweeperState State = Current ? Current->State : ESweeperState::Title;
+	if (State == ESweeperState::Playing)
 	{
-		Window->Minimize();
+		Current->TogglePause();
 	}
+	else if (State == ESweeperState::Paused || State == ESweeperState::Title
+		|| State == ESweeperState::GameOver || State == ESweeperState::Finished)
+	{
+		UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+	}
+}
+
+// The controller's Menu button starts a game on a menu screen and pauses during play.
+void ASweeperController::StartButton()
+{
+	ASweeperBoard* Current = Board();
+	if (!Current) return;
+	if (Current->State == ESweeperState::Playing || Current->State == ESweeperState::Paused) Current->TogglePause();
+	else Current->Confirm();
 }
 
 void ASweeperController::Up() { if (Board()) Board()->Move('U'); }
@@ -233,7 +262,7 @@ void ASweeperHUD::DrawHUD()
 	Slashes(30, 688, 22);
 	Text(TEXT("Bereik de bom voor de tijd om is"), 108, 699, 15, Cream, false);
 	Text(TEXT("F SCHERM"), 470, 699, 14, Cream, false);
-	Text(TEXT("ESC WEG"), 600, 699, 14, Cream, false);
+	Text(TEXT("ESC STOPPEN"), 600, 699, 14, Cream, false);
 	Text(TEXT("PIJLTJES / ZQSD"), 770, 699, 14, Cream, false);
 	Text(TEXT("DUWEN"), 938, 699, 14, Amber, false);
 	Text(TEXT("R"), 1040, 699, 14, Cream, false);
@@ -250,8 +279,8 @@ void ASweeperHUD::DrawHUD()
 	};
 	switch (Board->State)
 	{
-	case ESweeperState::Title: Banner(TEXT("TUNNEL RESCUE"), TEXT("Druk op Enter om te starten"), Amber); break;
-	case ESweeperState::Paused: Banner(TEXT("PAUZE"), TEXT("Druk op P"), Amber); break;
+	case ESweeperState::Title: Banner(TEXT("TUNNEL RESCUE"), TEXT("Enter of A om te starten  ·  Esc om te stoppen"), Amber); break;
+	case ESweeperState::Paused: Banner(TEXT("PAUZE"), TEXT("P of Menu om verder te spelen  ·  Esc om te stoppen"), Amber); break;
 	case ESweeperState::Defused:
 		Shape({{458, 620}, {832, 620}, {822, 664}, {448, 664}}, Amber);
 		Text(TEXT("BOM ONSCHADELIJK"), 640, 642, 22, Panel);

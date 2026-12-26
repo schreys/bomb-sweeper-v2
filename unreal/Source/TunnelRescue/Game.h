@@ -40,6 +40,7 @@ private:
 	void Pause();
 	void ToggleFullscreen();
 	void Leave();
+	void StartButton();
 	void PauseIfPlaying();
 	void SetFullscreen(bool bFullscreen);
 	bool bWasForeground = false;

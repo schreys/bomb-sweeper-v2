@@ -1,7 +1,10 @@
 @echo off
 rem Usage: run.bat [build|assets|test|play|editor]   (default: build, then play)
 setlocal
-if "%UE_ROOT%"=="" set "UE_ROOT=C:\Program Files\Epic Games\UE_5.9"
+rem The Epic Games Launcher installs in Program Files by default, but can also use the user folder.
+if "%UE_ROOT%"=="" if exist "%ProgramFiles%\Epic Games\UE_5.9\Engine" set "UE_ROOT=%ProgramFiles%\Epic Games\UE_5.9"
+if "%UE_ROOT%"=="" if exist "%USERPROFILE%\Epic Games\UE_5.9\Engine" set "UE_ROOT=%USERPROFILE%\Epic Games\UE_5.9"
+if "%UE_ROOT%"=="" set "UE_ROOT=%ProgramFiles%\Epic Games\UE_5.9"
 set "DIR=%~dp0"
 set "PROJECT=%DIR%TunnelRescue.uproject"
 set "EDITOR=%UE_ROOT%\Engine\Binaries\Win64\UnrealEditor.exe"

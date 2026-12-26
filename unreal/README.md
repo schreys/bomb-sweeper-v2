@@ -24,9 +24,11 @@ cd bomb-sweeper-v2
 unreal\run.bat
 ```
 
-`run.bat` kent dezelfde opties als `run.sh` (`build`, `assets`, `test`, `editor`). Andere installatiemap: eerst `set UE_ROOT=D:\Epic\UE_5.9`. De materialen en texturen staan in de repo; Python is alleen nodig voor `run.bat assets`.
+`run.bat` kent dezelfde opties als `run.sh` (`build`, `assets`, `test`, `editor`). Het script vindt Unreal in `C:\Program Files\Epic Games\UE_5.9` en in `%USERPROFILE%\Epic Games\UE_5.9`; voor een andere map eerst `set UE_ROOT=D:\Epic\UE_5.9`. De materialen en texturen staan in de repo; Python is alleen nodig voor `run.bat assets`.
 
-Toetsen: pijltjes / ZQSD / WASD bewegen en duwen · R ontploffen (kost een leven) · P pauze · F volledig scherm · Esc uit volledig scherm, of in een venster: minimaliseren · Enter start. Het spel pauzeert vanzelf als je naar een ander programma gaat.
+Toetsen: pijltjes / ZQSD / WASD bewegen en duwen · R ontploffen (kost een leven) · P pauze · F volledig scherm · Enter start · Esc verlaat eerst volledig scherm, pauzeert dan, en stopt het spel als je nog eens drukt (of op het titel- of eindscherm). Het spel pauzeert vanzelf als je naar een ander programma gaat.
+
+Xbox-controller: D-pad of linkerstick bewegen · A start · Y ontploffen · Menu start of pauze · View volledig scherm · B werkt als Esc.
 
 De tijd begint op 50 en zakt elke halve seconde met één. Wat overblijft als je de bom onschadelijk maakt, wordt punt per punt bij je score geteld.
 

@@ -89,13 +89,25 @@ static func cell_pos(cell: Vector2i) -> Vector3:
 	return Vector3(cell.y + 0.5, 0, cell.x + 0.5)
 
 
-## World position of a bomb in an opening of the outer wall (x = column, z = row).
+## World position of a bomb in an opening of the outer wall (x = column, z = row): on the tunnel floor just
+## outside the frame, close enough that it nearly touches it.
+const BOMB_DISTANCE := 0.37 # from the grid line of the opening to the middle of the bomb
+
+
 static func bomb_pos(key: String) -> Vector3:
-	var row := key[1].to_int()
-	var col := key[2].to_int()
+	return wall_pos(key) + _outward(key) * BOMB_DISTANCE
+
+
+## Where the player stands to defuse a bomb: in the opening, just inside the frame, facing the bomb.
+static func defuse_pos(key: String) -> Vector3:
+	return wall_pos(key) - _outward(key) * 0.1
+
+
+## Unit vector from the maze out through the opening of a bomb.
+static func _outward(key: String) -> Vector3:
 	if key[0] == "h":
-		return Vector3(col + 0.5, 0, -0.5 if row == 0 else Rules.ROWS + 0.5)
-	return Vector3(-0.5 if col == 0 else Rules.COLS + 0.5, 0, row + 0.5)
+		return Vector3(0, 0, -1 if key[1] == "0" else 1)
+	return Vector3(-1 if key[2] == "0" else 1, 0, 0)
 
 
 static func wall_pos(key: String) -> Vector3:
@@ -257,7 +269,7 @@ func _defuse(key: String) -> void:
 	_tally_wait = TALLY_DELAY
 	defused_at = key
 	sound.emit("level_end")
-	_walk(bomb_pos(key))
+	_walk(defuse_pos(key))
 	defused.emit(bomb_pos(key))
 	_set_state(State.DEFUSED)
 

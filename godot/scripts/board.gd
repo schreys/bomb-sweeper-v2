@@ -381,14 +381,8 @@ func _cylinder(parent: Node3D, at: Vector3, radius: float, height: float, materi
 ## A canister with hazard bands, and on top a control box tilted towards the camera with a countdown
 ## display, a red and a green light.
 func _build_bomb(key: String) -> Dictionary:
-	# The bomb stands directly on the tunnel floor, just outside the opening: moved from the middle of the
-	# cell beyond the maze towards the frame, so it nearly touches the outside of the frame.
+	# The bomb stands directly on the tunnel floor, just outside the opening.
 	var at := SweeperGame.bomb_pos(key)
-	const CLOSER := 0.5 - HALF - 0.3 # canister radius with bands is about 0.27
-	if key[0] == "h":
-		at.z += CLOSER * signf(Rules.ROWS / 2.0 - at.z)
-	else:
-		at.x += CLOSER * signf(Rules.COLS / 2.0 - at.x)
 	var node := Node3D.new()
 	# The canister was built on a plinth; lower it onto the tunnel floor, which lies 0.05 below the tiles.
 	node.position = at - Vector3(0, 0.08 * 1.3 + 0.05, 0)

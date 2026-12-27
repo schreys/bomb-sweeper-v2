@@ -37,6 +37,9 @@ func _init() -> void:
 		game.handle(NAMES[dir])
 		run(game, 0.2)
 	check(game.state == SweeperGame.State.DEFUSED, "solution defuses the bomb")
+	var gap := Vector2(game.player_pos().x - SweeperGame.bomb_pos(game.defused_at).x,
+		game.player_pos().z - SweeperGame.bomb_pos(game.defused_at).z).length()
+	check(gap > 0.4 and gap < 0.55, "the player stops in front of the bomb, not inside it (%.2f)" % gap)
 	run(game, 10.0)
 	check(game.level_index == 1 and game.state == SweeperGame.State.PLAYING, "next sector after the tally")
 	check(game.score > 0 and game.score <= ticks, "ticks left counted into the score (%d)" % game.score)

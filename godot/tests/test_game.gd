@@ -56,5 +56,28 @@ func _init() -> void:
 	game.handle("back")
 	check(game.wants_quit, "back on the title screen quits")
 
+	# Test menu: pick a sector, stop the clock, god mode.
+	var menu := CheatMenu.new()
+	menu.toggle(game)
+	check(menu.open and menu.sector == game.level_index, "test menu opens on the current sector")
+	for i in 4:
+		menu.handle("right", game)
+	menu.handle("confirm", game)
+	check(not menu.open and game.level_index == 4 and game.state == SweeperGame.State.PLAYING, "test menu starts sector 5")
+	menu.toggle(game)
+	menu.handle("down", game)
+	menu.handle("confirm", game)
+	menu.handle("down", game)
+	menu.handle("confirm", game)
+	menu.handle("back", game)
+	check(game.god_mode and game.timer_stopped and not menu.open, "god mode and stopped timer switched on")
+	var time := game.time_left
+	run(game, 3.0)
+	check(game.time_left == time, "the clock stands still")
+	var lives := game.lives
+	game.handle("boom")
+	run(game, 3.0)
+	check(game.lives == lives and game.state == SweeperGame.State.PLAYING, "god mode: blowing up costs no life")
+
 	print("game test: %d failed" % failures)
 	quit(0 if failures == 0 else 1)

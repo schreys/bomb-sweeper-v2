@@ -25,6 +25,7 @@ run.bat edit       open the project in the Godot editor
 | Sound on/off | M | X |
 | Fullscreen | F, F11 | View |
 | Pause, then quit | Esc | B |
+| Test menu (sector, god mode, stop the clock) | F1 | click both thumbsticks |
 
 The game pauses when the window loses focus or the controller disconnects.
 

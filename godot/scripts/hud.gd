@@ -53,12 +53,15 @@ const GLYPHS := {
 	".": [0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x0C],
 	"/": [0x01, 0x01, 0x02, 0x04, 0x08, 0x10, 0x10],
 	":": [0x00, 0x0C, 0x0C, 0x00, 0x0C, 0x0C, 0x00],
+	"<": [0x02, 0x04, 0x08, 0x10, 0x08, 0x04, 0x02],
+	">": [0x08, 0x04, 0x02, 0x01, 0x02, 0x04, 0x08],
 	"?": [0x0E, 0x11, 0x01, 0x02, 0x04, 0x00, 0x04],
 }
 
 enum Align { LEFT, CENTER, RIGHT }
 
 var game: SweeperGame
+var cheats: CheatMenu
 var controller := false
 var muted := false
 var platform := ""
@@ -87,6 +90,8 @@ func _draw() -> void:
 		_draw_title()
 	else:
 		_draw_hud()
+	if cheats and cheats.open:
+		_draw_cheats()
 
 
 func text_width(value: String, s: float) -> float:
@@ -193,6 +198,11 @@ func _draw_hud() -> void:
 		_rect(w - 130 + i * 38, 18, 26, 14, helmet)
 		_rect(w - 134 + i * 38, 30, 34, 5, helmet)
 
+	# Active test menu settings, just below the top bar.
+	var active := ("GOD MODE   " if g.god_mode else "") + ("TIMER STIL" if g.timer_stopped else "")
+	if not active.is_empty():
+		text(24, 66, 2, active.strip_edges(), RED)
+
 	# Bottom bar: controls for the controller or the keyboard, platform status.
 	_rect(0, 680, w, 40, PANEL)
 	_rect(0, 680, w, 2, _scaled(AMBER, 0.7))
@@ -217,3 +227,29 @@ func _draw_hud() -> void:
 		SweeperGame.State.PLAYING:
 			if g.state_time < 1.2:
 				text(w / 2, 600, 5, "SECTOR %02d" % (g.level_index + 1), Color(CREAM, 1 - g.state_time / 1.2), Align.CENTER)
+
+
+## The test menu: a panel with four rows; the selected row is amber.
+func _draw_cheats() -> void:
+	var w := _width
+	var x := w / 2 - 300
+	_rect(x, 170, 600, 380, PANEL)
+	_rect(x, 170, 600, 4, AMBER)
+	_rect(x, 546, 600, 4, AMBER)
+	text(w / 2, 196, 5, "TESTMENU", AMBER, Align.CENTER)
+	var rows := [
+		["SECTOR", "< %02d >" % (cheats.sector + 1)],
+		["GOD MODE", "AAN" if game.god_mode else "UIT"],
+		["TIMER", "STIL" if game.timer_stopped else "LOOPT"],
+		["TERUG", ""],
+	]
+	for i in rows.size():
+		var y := 262.0 + i * 58
+		var on: bool = i == cheats.selected
+		if on:
+			_rect(x + 30, y - 12, 540, 46, AMBER)
+		var color := PANEL if on else CREAM
+		text(x + 54, y, 3, rows[i][0], color, Align.LEFT, not on)
+		text(x + 546, y, 3, rows[i][1], color, Align.RIGHT, not on)
+	var hint := "D-PAD KIEZEN   A OK   B TERUG" if controller else "PIJLTJES KIEZEN   ENTER OK   ESC TERUG"
+	text(w / 2, 510, 2, hint, _scaled(CREAM, 0.8), Align.CENTER, false)

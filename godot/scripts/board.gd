@@ -16,7 +16,7 @@ const WALL_HEIGHT := 0.5
 const WALL_THICKNESS := 0.14
 const HALF := WALL_THICKNESS / 2
 
-enum Kind { NONE, OUTER, INNER, PUSHABLE }
+enum Kind { NONE, OUTER, INNER }
 
 var game: SweeperGame
 var shake := 0.0
@@ -25,12 +25,9 @@ var time := 0.0
 var _camera := Camera3D.new()
 var _walls := Node3D.new()
 var _slides := Node3D.new()
-var _tracks := Node3D.new()
 var _bombs := Node3D.new()
 var _player := Node3D.new()
 var _materials := {}
-var _glow := StandardMaterial3D.new()
-var _track := StandardMaterial3D.new()
 var _walls_signature := ""
 var _bombs_signature := ""
 var _bomb_parts: Array[Dictionary] = []
@@ -40,12 +37,9 @@ var _yaw := 0.0
 func _ready() -> void:
 	_build_environment()
 	_build_tunnel()
-	for node in [_walls, _slides, _tracks, _bombs, _player]:
+	for node in [_walls, _slides, _bombs, _player]:
 		add_child(node)
 	_build_player()
-	_glow.roughness = 0.5
-	_track.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_track.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	add_child(_camera)
 	_camera.current = true
 	game.exploded.connect(_on_exploded)
@@ -55,33 +49,15 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	time += delta
 	shake = maxf(shake - delta * 1.6, 0.0)
-	var pulse := 0.5 + 0.5 * sin(time * 5.0)
 	_update_camera()
 
-	# Walls the player can push glow; a track on the floor shows where they will slide.
-	var pushable := {}
-	var tracks: Array = []
-	if game.state == SweeperGame.State.PLAYING:
-		for dir in ["U", "D", "L", "R"]:
-			var push := game.maze.can_push(dir)
-			if not push.is_empty():
-				pushable[push[0]] = true
-				tracks.append(push)
 	var sliding := {}
 	for slide in game.slides:
 		sliding[slide.to] = true
-
-	var signature := "%d|%s|%s" % [game.walls_version, ",".join(pushable.keys()), ",".join(sliding.keys())]
+	var signature := "%d|%s" % [game.walls_version, ",".join(sliding.keys())]
 	if signature != _walls_signature:
 		_walls_signature = signature
-		_rebuild_walls(pushable, sliding)
-		_rebuild_tracks(tracks)
-	var glow := RUST.lerp(Color(1, 0.85, 0.2), pulse * 0.6)
-	_glow.albedo_color = glow
-	_glow.emission_enabled = true
-	_glow.emission = glow
-	_glow.emission_energy_multiplier = 0.6 + 0.9 * pulse
-	_track.albedo_color = Color(1, 0.8, 0.1, 0.35 + 0.25 * pulse)
+		_rebuild_walls(sliding)
 
 	_update_slides()
 	_update_bombs()
@@ -142,8 +118,11 @@ func _build_tunnel() -> void:
 	# Floor tiles of the maze.
 	for row in Rules.ROWS:
 		for col in Rules.COLS:
-			var tile := Color(0.24, 0.25, 0.27) if (row + col) % 2 else Color(0.21, 0.22, 0.24)
-			_box(self, Vector3(col + 0.5, -0.025, row + 0.5), Vector3(0.96, 0.05, 0.96), tile)
+			_box(self, Vector3(col + 0.5, -0.025, row + 0.5), Vector3(0.96, 0.05, 0.96), _tile_color(row, col))
+
+
+static func _tile_color(row: int, col: int) -> Color:
+	return Color(0.24, 0.25, 0.27) if posmod(row + col, 2) else Color(0.21, 0.22, 0.24)
 
 
 func _pipe(at: Vector3, radius: float, color: Color) -> void:
@@ -168,16 +147,16 @@ func _build_player() -> void:
 	_box(_player, Vector3(0, 0.58, 0.17), Vector3(0.08, 0.05, 0.03), Color(1, 0.95, 0.7), true)
 	_box(_player, Vector3(0, 0.28, -0.18), Vector3(0.22, 0.26, 0.08), STEEL * 1.3, false, 0.4)
 	_box(_player, Vector3(0, 0.43, -0.18), Vector3(0.06, 0.05, 0.05), RED)
-	# The helmet lamp shines where the player is going.
+	# A faint helmet lamp lights a small patch in front of the feet.
 	var lamp := SpotLight3D.new()
 	lamp.position = Vector3(0, 0.58, 0.2)
-	lamp.basis = Basis.looking_at(Vector3(0, -0.6, 1))
+	lamp.basis = Basis.looking_at(Vector3(0, -2.2, 1))
 	lamp.light_color = Color(1, 0.95, 0.75)
-	lamp.light_energy = 6.0
-	lamp.spot_range = 4.0
-	lamp.spot_angle = 28
+	lamp.light_energy = 1.5
+	lamp.spot_range = 1.4
+	lamp.spot_angle = 35
 	lamp.spot_attenuation = 0.8
-	lamp.shadow_enabled = true
+	lamp.shadow_enabled = false
 	_player.add_child(lamp)
 
 
@@ -233,11 +212,11 @@ func _frame_maze(aspect: float) -> void:
 
 ## Walls of the same kind are merged into one mesh with CSG, so corners and crossings show no seams.
 ## Walls of different kinds never overlap: where they meet, one stops against or inside the other.
-func _rebuild_walls(pushable: Dictionary, sliding: Dictionary) -> void:
+func _rebuild_walls(sliding: Dictionary) -> void:
 	for child in _walls.get_children():
 		child.free()
 	var groups := {}
-	for k in [Kind.OUTER, Kind.INNER, Kind.PUSHABLE]:
+	for k in [Kind.OUTER, Kind.INNER]:
 		var group := CSGCombiner3D.new()
 		_walls.add_child(group)
 		groups[k] = group
@@ -247,7 +226,7 @@ func _rebuild_walls(pushable: Dictionary, sliding: Dictionary) -> void:
 			return Kind.NONE
 		if Rules.is_boundary(key):
 			return Kind.OUTER
-		return Kind.PUSHABLE if pushable.has(key) else Kind.INNER
+		return Kind.INNER
 	# Kinds of the walls that cross a grid point (row, col) in the other direction.
 	var verticals := func(row: int, col: int) -> Array:
 		return [kind.call(_key("v", row - 1, col)), kind.call(_key("v", row, col))].filter(func(k): return k != Kind.NONE)
@@ -310,7 +289,7 @@ func _wall(parent: Node3D, x0: float, z0: float, x1: float, z1: float, k: Kind) 
 	var height := WALL_HEIGHT
 	var size := Vector3(maxf(x1 - x0, WALL_THICKNESS), height, maxf(z1 - z0, WALL_THICKNESS))
 	var center := Vector3((x0 + x1) / 2, height / 2, (z0 + z1) / 2)
-	var material: Material = _mat(STEEL, false, 0.5) if k == Kind.OUTER else (_glow if k == Kind.PUSHABLE else _mat(RUST, false, 0.7))
+	var material: Material = _mat(STEEL, false, 0.5) if k == Kind.OUTER else _mat(RUST, false, 0.7)
 	if parent is CSGCombiner3D:
 		var box := CSGBox3D.new()
 		box.size = size
@@ -319,17 +298,6 @@ func _wall(parent: Node3D, x0: float, z0: float, x1: float, z1: float, k: Kind) 
 		parent.add_child(box)
 	else:
 		_box_with(parent, center, size, material)
-
-func _rebuild_tracks(tracks: Array) -> void:
-	for child in _tracks.get_children():
-		child.free()
-	for push in tracks:
-		var p := SweeperGame.wall_pos(push[0])
-		var to := SweeperGame.wall_pos(push[1])
-		var horizontal: bool = push[0][0] == "h"
-		var size := Vector3(0.9, 0.01, absf(to.z - p.z) + 0.06) if horizontal else Vector3(absf(to.x - p.x) + 0.06, 0.01, 0.9)
-		_box_with(_tracks, Vector3((p.x + to.x) / 2, 0.005, (p.z + to.z) / 2), size, _track)
-
 
 ## Walls that are still sliding are drawn on their own, between their old and new place.
 func _update_slides() -> void:
@@ -413,11 +381,19 @@ func _cylinder(parent: Node3D, at: Vector3, radius: float, height: float, materi
 ## A canister with hazard bands, and on top a control box tilted towards the camera with a countdown
 ## display, a red and a green light.
 func _build_bomb(key: String) -> Dictionary:
+	# The bomb stands directly on the tunnel floor, just outside the opening: moved from the middle of the
+	# cell beyond the maze towards the frame, so it nearly touches the outside of the frame.
+	var at := SweeperGame.bomb_pos(key)
+	const CLOSER := 0.5 - HALF - 0.3 # canister radius with bands is about 0.27
+	if key[0] == "h":
+		at.z += CLOSER * signf(Rules.ROWS / 2.0 - at.z)
+	else:
+		at.x += CLOSER * signf(Rules.COLS / 2.0 - at.x)
 	var node := Node3D.new()
-	node.position = SweeperGame.bomb_pos(key)
+	# The canister was built on a plinth; lower it onto the tunnel floor, which lies 0.05 below the tiles.
+	node.position = at - Vector3(0, 0.08 * 1.3 + 0.05, 0)
 	node.scale = Vector3.ONE * 1.3
 	_bombs.add_child(node)
-	_box(node, Vector3(0, 0.04, 0), Vector3(0.62, 0.08, 0.62), STEEL * 0.7, false, 0.5) # plinth
 	_cylinder(node, Vector3(0, 0.25, 0), 0.2, 0.34, _mat(Color(0.07, 0.07, 0.08), false, 0.35))
 	_cylinder(node, Vector3(0, 0.15, 0), 0.208, 0.045, _mat(AMBER, false, 0.5))
 	_cylinder(node, Vector3(0, 0.35, 0), 0.208, 0.045, _mat(AMBER, false, 0.5))

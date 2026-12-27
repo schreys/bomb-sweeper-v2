@@ -29,6 +29,10 @@ var lives := 0
 var tally_left := 0
 var wants_quit := false
 
+# Test menu settings.
+var god_mode := false # blowing up costs no life
+var timer_stopped := false # the clock stands still while playing
+
 # Animation state, read by the board.
 var walk_from := Vector3.ZERO
 var walk_to := Vector3.ZERO
@@ -66,6 +70,14 @@ func new_game(index := 0) -> void:
 
 func ticks_left() -> int:
 	return maxi(0, ceili(time_left / TICK - 1e-6))
+
+
+## Test menu: go to a sector. During a game the score and lives are kept, otherwise a new game starts there.
+func jump_to(index: int) -> void:
+	if state in [State.TITLE, State.GAME_OVER, State.FINISHED]:
+		new_game(index)
+	else:
+		_load_level(index)
 
 
 func pause_if_playing() -> void:
@@ -150,6 +162,8 @@ func update(delta: float) -> void:
 
 	match state:
 		State.PLAYING:
+			if timer_stopped:
+				return
 			var before := ticks_left()
 			time_left -= delta
 			if time_left > 0 and ticks_left() < before:
@@ -249,7 +263,8 @@ func _defuse(key: String) -> void:
 
 
 func _blow_up() -> void:
-	lives -= 1
+	if not god_mode:
+		lives -= 1
 	sound.emit("boom")
 	var player := player_pos()
 	var nearest := INF
